@@ -1,0 +1,12 @@
+{
+  "name": "cmp7200-llm-test-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LLM-driven automated test pipeline (SRS -> Groq -> Playwright -> live dashboard). CMP7200.",
+  "scripts": {
+    "dev": "uvicorn server:app --reload --host 127.0.0.1 --port 8000",
+    "start": "uvicorn server:app --host 127.0.0.1 --port 8000",
+    "cli": "python main.py --all",
+    "setup": "pip install -r requirement.txt && python -m playwright install chromium"
+  }
+}

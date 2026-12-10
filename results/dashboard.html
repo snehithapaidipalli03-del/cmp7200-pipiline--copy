@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CMP7200 — LLM Test Dashboard</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',Arial,sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh}
+  .header{background:linear-gradient(135deg,#1e3a8a,#1d4ed8);padding:28px 40px;display:flex;justify-content:space-between;align-items:center}
+  .header h1{font-size:1.6rem;font-weight:700;color:#fff}
+  .header .sub{font-size:.85rem;color:#93c5fd;margin-top:4px}
+  .run-time{font-size:.8rem;color:#bfdbfe;text-align:right}
+  .main{padding:28px 40px}
+  .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+  .kpi{background:#1e293b;border-radius:12px;padding:20px 24px;border:1px solid #334155}
+  .kpi-label{font-size:.75rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em}
+  .kpi-value{font-size:2.2rem;font-weight:800;margin-top:6px}
+  .kpi-value.green{color:#4ade80}.kpi-value.amber{color:#fbbf24}
+  .kpi-value.blue{color:#60a5fa}.kpi-value.red{color:#f87171}
+  .rq1-banner{background:#14532d;border:1px solid #22c55e;border-radius:10px;padding:14px 20px;margin-bottom:28px;font-weight:600;font-size:1rem;color:#86efac}
+  .section-title{font-size:1.05rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px}
+  .cards-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:32px}
+  .us-card{background:#1e293b;border-radius:10px;padding:16px;border:1px solid #334155}
+  .us-card.warn{border-color:#f59e0b55}.us-card.ok{border-color:#22c55e44}
+  .us-title{font-size:.8rem;font-weight:600;color:#94a3b8;margin-bottom:8px}
+  .us-rate{font-size:1.7rem;font-weight:800;color:#f1f5f9}
+  .us-pct{font-size:.85rem;color:#94a3b8;margin:4px 0 8px}
+  .us-bar-wrap{height:6px;background:#334155;border-radius:3px}
+  .us-bar{height:6px;border-radius:3px;transition:width .4s}
+  .repair-badge{font-size:.7rem;background:#78350f;color:#fcd34d;padding:2px 7px;border-radius:20px;margin-left:6px;font-weight:600}
+  .table-wrap{background:#1e293b;border-radius:12px;border:1px solid #334155;overflow:hidden;margin-bottom:32px}
+  table{width:100%;border-collapse:collapse;font-size:.82rem}
+  thead th{background:#0f172a;padding:12px 14px;text-align:left;font-weight:600;color:#94a3b8;text-transform:uppercase;font-size:.72rem;letter-spacing:.05em}
+  tbody tr{border-top:1px solid #1e293b}tbody tr:hover{background:#263048}
+  td{padding:10px 14px;color:#cbd5e1}
+  .pass-cell{color:#4ade80;font-weight:700}.fail-cell{color:#f87171;font-weight:700}.na-cell{color:#64748b}
+  .type-badge{font-size:.7rem;padding:2px 8px;border-radius:20px;font-weight:600}
+  .type-badge.pos{background:#1e3a5f;color:#60a5fa}.type-badge.neg{background:#3b1f1f;color:#f87171}
+  .footer{text-align:center;padding:20px;color:#475569;font-size:.78rem;border-top:1px solid #1e293b}
+</style></head><body>
+<div class="header">
+  <div><h1>🤖 CMP7200 — LLM Test Pipeline Dashboard</h1>
+  <div class="sub">Groq (openai/gpt-oss-120b) + Playwright Python | Site: http://opencart.abstracta.us</div></div>
+  <div class="run-time">Last run: 10 Dec 2026, 16:26</div>
+</div>
+<div class="main">
+  <div class="kpi-row">
+    <div class="kpi"><div class="kpi-label">Overall Pass Rate</div><div class="kpi-value green">85.7%</div></div>
+    <div class="kpi"><div class="kpi-label">Tests Passed</div><div class="kpi-value green">6</div></div>
+    <div class="kpi"><div class="kpi-label">Tests Failed</div><div class="kpi-value red">1</div></div>
+    <div class="kpi"><div class="kpi-label">Total TCs Run</div><div class="kpi-value blue">7</div></div>
+  </div>
+  <div class="rq1-banner">
+    ✅ RQ1 ANSWERED — Overall pass rate 85.7% exceeds the 80% threshold.
+  </div>
+  <div class="section-title">Results by User Story</div>
+  <div class="cards-grid">
+        <div class="us-card ok">
+          <div class="us-title">US1 - Product Search </div>
+          <div class="us-rate">6/7</div>
+          <div class="us-pct">86% ✅</div>
+          <div class="us-bar-wrap"><div class="us-bar" style="width:86%;background:#22c55e"></div></div>
+        </div></div>
+  <div class="section-title">Detailed Test Case Results</div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>User Story</th><th>TC</th><th>Type</th><th>Expected Result</th><th>Result</th></tr></thead>
+    <tbody>
+            <tr>
+              <td>US1 - Product Search</td><td>TC1</td>
+              <td><span class="type-badge pos">Positive</span></td>
+              <td>Searching for 'MacBook' returns at least one product thumbnail (count > 0).</td>
+              <td class="pass-cell">PASS</td>
+            </tr>
+            <tr>
+              <td>US1 - Product Search</td><td>TC2</td>
+              <td><span class="type-badge pos">Positive</span></td>
+              <td>Searching for 'iPhone' returns at least one product thumbnail (count > 0).</td>
+              <td class="pass-cell">PASS</td>
+            </tr>
+            <tr>
+              <td>US1 - Product Search</td><td>TC3</td>
+              <td><span class="type-badge pos">Positive</span></td>
+              <td>Searching for 'iPod' returns at least one product thumbnail (count > 0).</td>
+              <td class="pass-cell">PASS</td>
+            </tr>
+            <tr>
+              <td>US1 - Product Search</td><td>TC4</td>
+              <td><span class="type-badge neg">Negative</span></td>
+              <td>Searching for 'NonExistentProductXYZ' returns zero product thumbnails (count == 0).</td>
+              <td class="pass-cell">PASS</td>
+            </tr>
+            <tr>
+              <td>US1 - Product Search</td><td>TC5</td>
+              <td><span class="type-badge neg">Negative</span></td>
+              <td>Searching for 'asdfghjkl12345' returns zero product thumbnails (count == 0).</td>
+              <td class="fail-cell">FAIL</td>
+            </tr>
+            <tr>
+              <td>US1 - Product Search</td><td>TC6</td>
+              <td><span class="type-badge neg">Negative</span></td>
+              <td>Searching with only whitespace returns zero product thumbnails (count == 0).</td>
+              <td class="pass-cell">PASS</td>
+            </tr>
+            <tr>
+              <td>US1 - Product Search</td><td>TC7</td>
+              <td><span class="type-badge pos">Positive</span></td>
+              <td>Searching for '  MacBook  ' (with leading/trailing spaces) returns at least one product thumbnail (count > 0).</td>
+              <td class="pass-cell">PASS</td>
+            </tr></tbody>
+  </table></div>
+</div>
+<div class="footer">CMP7200 Masters Research Project | Automated LLM Test Pipeline</div>
+</body></html>

@@ -1,0 +1,40 @@
+[
+  {
+    "story_id": "us1_register",
+    "total_runs": 5,
+    "passes": 5,
+    "fails": 0,
+    "errors": 0,
+    "pass_rate_percent": 100.0,
+    "repair_cycles_used": 0,
+    "threshold_met": true,
+    "runs": [
+      {
+        "run": 1,
+        "status": "PASS",
+        "timestamp": "2026-11-29T22:31:31.078563"
+      },
+      {
+        "run": 2,
+        "status": "PASS",
+        "timestamp": "2026-11-29T22:31:49.888767"
+      },
+      {
+        "run": 3,
+        "status": "PASS",
+        "timestamp": "2026-11-29T22:32:08.387098"
+      },
+      {
+        "run": 4,
+        "status": "PASS",
+        "timestamp": "2026-11-29T22:32:26.795684"
+      },
+      {
+        "run": 5,
+        "status": "PASS",
+        "timestamp": "2026-11-29T22:32:44.968330"
+      }
+    ],
+    "generated_at": "2026-11-29T22:32:46.969927"
+  }
+]

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Test Pipeline</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div>
+    <h1>LLM Test Pipeline</h1>
+    <div class="sub">SRS &rarr; Groq &rarr; Playwright &rarr; Dashboard</div>
+  </div>
+  <div id="conn" class="conn idle">Idle</div>
+</header>
+
+<main class="layout">
+
+  <!-- LEFT: inputs -->
+  <section class="panel">
+    <h2>Configuration</h2>
+
+    <label class="field">
+      <span>Target website</span>
+      <input id="url" type="text" placeholder="http://opencart.abstracta.us">
+    </label>
+
+    <label class="field">
+      <span>SRS document</span>
+      <div class="srs-actions">
+        <label class="filebtn">
+          Upload file
+          <input id="file" type="file" accept=".txt,.md,.markdown,.docx,.pdf" hidden>
+        </label>
+        <span class="hint">.txt, .md, .docx, .pdf</span>
+      </div>
+      <span id="fileinfo" class="fileinfo"></span>
+    </label>
+    <textarea id="srs" placeholder="Upload a file above, or paste your Software Requirements Specification here."></textarea>
+    <div class="charcount"><span id="chars">0</span> characters</div>
+
+    <details class="advanced">
+      <summary>Advanced settings</summary>
+      <label class="field small">
+        <span>Repair cycles</span>
+        <input id="repair" type="number" min="1" max="6" value="3">
+      </label>
+    </details>
+
+    <button id="run" class="runbtn">Run Pipeline</button>
+    <button id="stop" class="stopbtn" hidden>Stop</button>
+
+    <div id="result-banner" class="result-banner" hidden></div>
+    <a id="dash-link" class="dash-link" href="/results/dashboard.html" target="_blank" hidden>
+      Open full dashboard
+    </a>
+  </section>
+
+  <!-- RIGHT: live output -->
+  <section class="panel wide">
+    <div class="tabs">
+      <button class="tab active" data-tab="stories">User Stories</button>
+      <button class="tab" data-tab="log">Live Log</button>
+    </div>
+
+    <div id="tab-stories" class="tabpane active">
+      <div id="stories" class="stories">
+        <div class="placeholder">
+          Run the pipeline to see each user story appear here &mdash; generated, run and
+          repaired, with per-test-case results.
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-log" class="tabpane">
+      <pre id="log" class="log"></pre>
+    </div>
+  </section>
+
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>

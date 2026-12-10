@@ -1,0 +1,32 @@
+{
+  "story_id": "us1_register_account",
+  "label": "US1 - Register Account",
+  "attempt": 1,
+  "repair_count": 0,
+  "passed": 0,
+  "failed": 0,
+  "total_tcs": 7,
+  "pass_rate": "0%",
+  "tc_results": {},
+  "expected": [
+    "Account created successfully, success message displayed and user redirected to dashboard.",
+    "Duplicate email error shown, registration fails, user stays on register page.",
+    "Invalid email format error shown, registration fails.",
+    "Missing first name error shown, registration fails.",
+    "Password meeting length requirement accepted, account created.",
+    "Privacy policy not checked error shown, registration fails.",
+    "Whitespace trimmed email accepted, account created."
+  ],
+  "tc_types": [
+    "Positive",
+    "Negative",
+    "Negative",
+    "Negative",
+    "Positive",
+    "Negative",
+    "Positive"
+  ],
+  "output": "",
+  "errors": "Fatal Python error: init_sys_streams: can't initialize sys standard streams\nPython runtime state: core initialized\nTraceback (most recent call last):\n  File \"<frozen codecs>\", line 312, in __init__\nKeyboardInterrupt\n",
+  "timestamp": "2026-12-05T19:26:14.231817"
+}

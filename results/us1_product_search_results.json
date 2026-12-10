@@ -1,0 +1,40 @@
+{
+  "story_id": "us1_product_search",
+  "label": "US1 - Product Search",
+  "attempt": 1,
+  "repair_count": 0,
+  "passed": 6,
+  "failed": 1,
+  "total_tcs": 7,
+  "pass_rate": "86%",
+  "tc_results": {
+    "TC1": "PASS",
+    "TC2": "PASS",
+    "TC3": "PASS",
+    "TC4": "PASS",
+    "TC5": "FAIL",
+    "TC6": "PASS",
+    "TC7": "PASS"
+  },
+  "expected": [
+    "Searching for 'MacBook' returns at least one product thumbnail (count > 0).",
+    "Searching for 'iPhone' returns at least one product thumbnail (count > 0).",
+    "Searching for 'iPod' returns at least one product thumbnail (count > 0).",
+    "Searching for 'NonExistentProductXYZ' returns zero product thumbnails (count == 0).",
+    "Searching for 'asdfghjkl12345' returns zero product thumbnails (count == 0).",
+    "Searching with only whitespace returns zero product thumbnails (count == 0).",
+    "Searching for '  MacBook  ' (with leading/trailing spaces) returns at least one product thumbnail (count > 0)."
+  ],
+  "tc_types": [
+    "Positive",
+    "Positive",
+    "Positive",
+    "Negative",
+    "Negative",
+    "Negative",
+    "Positive"
+  ],
+  "output": "TC1: PASS\nTC2: PASS\nTC3: PASS\nTC4: PASS\nTC5: FAIL\nTC6: PASS\nTC7: PASS\nSummary: 6/7 passed.\n",
+  "errors": "",
+  "timestamp": "2026-12-10T16:26:38.596071"
+}

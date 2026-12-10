@@ -1,0 +1,40 @@
+{
+  "story_id": "us3_search",
+  "label": "US3 \u2013 Search",
+  "attempt": 1,
+  "repair_count": 0,
+  "passed": 7,
+  "failed": 0,
+  "total_tcs": 7,
+  "pass_rate": "100%",
+  "tc_results": {
+    "TC1": "PASS",
+    "TC2": "PASS",
+    "TC3": "PASS",
+    "TC4": "PASS",
+    "TC5": "PASS",
+    "TC6": "PASS",
+    "TC7": "PASS"
+  },
+  "expected": [
+    "Search results page shows MacBook product",
+    "Search results page shows iPhone product",
+    "Search results page shows iPod product",
+    "No-results message shown for unmatched term",
+    "Empty search handled; no crash or error",
+    "Search field visible in page header",
+    "Results page shows product names, images and prices"
+  ],
+  "tc_types": [
+    "Positive",
+    "Positive",
+    "Negative",
+    "Negative",
+    "Positive",
+    "Negative",
+    "Positive"
+  ],
+  "output": "TC1: PASS\nTC2: PASS\nTC3: PASS\nTC4: PASS\nTC5: PASS\nTC6: PASS\nTC7: PASS\nSummary: 7/7 passed.\n",
+  "errors": "",
+  "timestamp": "2026-12-10T16:28:03.293043"
+}

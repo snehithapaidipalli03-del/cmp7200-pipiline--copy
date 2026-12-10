@@ -1,0 +1,21 @@
+{
+  "story_id": "us4_add_to_cart",
+  "attempt": 1,
+  "repair_count": 0,
+  "passed": 7,
+  "failed": 0,
+  "total_tcs": 7,
+  "pass_rate": "100%",
+  "tc_results": {
+    "TC1": "PASS",
+    "TC2": "PASS",
+    "TC3": "PASS",
+    "TC4": "PASS",
+    "TC5": "PASS",
+    "TC6": "PASS",
+    "TC7": "PASS"
+  },
+  "output": "TC1: PASS\nTC2: PASS\nTC3: PASS\nTC4: PASS\nTC5: PASS\nTC6: PASS\nTC7: PASS\nSummary: Passed 7, Failed 0\n",
+  "errors": "",
+  "timestamp": "2026-12-05T18:10:01.963932"
+}

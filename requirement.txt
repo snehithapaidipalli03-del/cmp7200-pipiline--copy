@@ -1,0 +1,8 @@
+groq
+playwright
+python-dotenv
+fastapi
+uvicorn[standard]
+python-multipart
+python-docx
+pdfplumber
