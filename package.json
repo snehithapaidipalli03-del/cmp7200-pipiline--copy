@@ -4,9 +4,13 @@
   "private": true,
   "description": "LLM-driven automated test pipeline (SRS -> Groq -> Playwright -> live dashboard). CMP7200.",
   "scripts": {
-    "dev": "uvicorn server:app --reload --host 127.0.0.1 --port 8000",
-    "start": "uvicorn server:app --host 127.0.0.1 --port 8000",
+    "build": "python -m compileall -q config.py main.py pipeline.py pipeline_core.py plan_runner.py reporting.py run_store.py evaluation.py server.py srs_parser.py tests && node --check static/app.js",
+    "evaluate": "python -m evaluation",
+    "demo": "python main.py --demo",
+    "test": "python -m unittest discover -s tests -v",
+    "dev": "python -m uvicorn server:app --reload --reload-exclude \"*_test.py\" --host 127.0.0.1 --port 8000",
+    "start": "python -m uvicorn server:app --host 127.0.0.1 --port 8000",
     "cli": "python main.py --all",
-    "setup": "pip install -r requirement.txt && python -m playwright install chromium"
+    "setup": "python -m pip install -r requirement.txt && python -m playwright install chromium"
   }
 }

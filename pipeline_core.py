@@ -1,9 +1,6 @@
 """
-pipeline_core.py — the single source of truth for the test engine.
-
-Both entry points share this module:
-  * main.py      — the command-line pipeline (hard-coded USER_STORIES)
-  * pipeline.py  — the web-UI pipeline (stories extracted from an SRS)
+Legacy script engine for cached CLI tests, explicit --legacy runs and the
+offline evaluation baseline. Guarded runs use pipeline.py and plan_runner.py.
 
 It owns the four inner steps every run performs:
     generate_test  ->  run_test_file  ->  parse_results  ->  run_story (repair loop)
@@ -29,6 +26,8 @@ import sys
 import json
 import subprocess
 import datetime
+from pathlib import Path
+from uuid import uuid4
 
 GENERATED_DIR = "generated_tests"
 RESULTS_DIR = "results"
@@ -40,42 +39,34 @@ def _noop(_event):
     pass
 
 
+def threshold_summary(passed, total, unreported):
+    if unreported:
+        return False, f"Incomplete results — {unreported} of {total} expected cases have no verdict."
+    meets_threshold = total > 0 and passed * 100 >= total * PASS_THRESHOLD
+    rate = round(passed * 100 / total, 1) if total else 0
+    comparison = "meets" if meets_threshold else "is below"
+    return meets_threshold, f"Overall pass rate {rate}% {comparison} the {PASS_THRESHOLD}% threshold."
+
+
 # ----------------------------------------------------------------------------
 # text helpers
 # ----------------------------------------------------------------------------
 def strip_code_fences(code: str) -> str:
     """Drop ```-fenced wrappers an LLM may add around code."""
-    if "```" in code:
-        out, in_block = [], False
-        for line in code.split("\n"):
-            if line.startswith("```"):
-                in_block = not in_block
-                continue
-            out.append(line)
-        code = "\n".join(out)
-    return code.strip()
+    block = re.search(r"^[ \t]*```[^\n]*\n(.*?)^[ \t]*```[ \t\r]*$", code, re.M | re.S)
+    return (block.group(1) if block else code).strip()
 
 
 def extract_json(raw: str):
     """Pull the first JSON object/array out of an LLM response."""
     raw = strip_code_fences(raw)
-    obj_start = raw.find("{")
-    arr_start = raw.find("[")
-    candidates = []
-    if arr_start != -1 and (obj_start == -1 or arr_start < obj_start):
-        candidates.append(("[", "]"))
-        candidates.append(("{", "}"))
-    else:
-        candidates.append(("{", "}"))
-        candidates.append(("[", "]"))
-    for opener, closer in candidates:
-        start = raw.find(opener)
-        end = raw.rfind(closer)
-        if start != -1 and end != -1 and end > start:
-            try:
-                return json.loads(raw[start:end + 1])
-            except json.JSONDecodeError:
-                continue
+    decoder = json.JSONDecoder()
+    for opener in re.finditer(r"[\[{]", raw):
+        try:
+            value, _ = decoder.raw_decode(raw, opener.start())
+            return value
+        except json.JSONDecodeError:
+            continue
     return json.loads(raw)  # let it raise if truly unparseable
 
 
@@ -87,8 +78,14 @@ def slug(text: str, fallback: str) -> str:
 # ----------------------------------------------------------------------------
 # step 2 — the generation prompt + call
 # ----------------------------------------------------------------------------
-def build_test_prompt(story_id: str, info: str, repair_feedback: str = None) -> str:
+def build_test_prompt(story_id: str, info: str, repair_feedback: str = None, *,
+                      expected=(), tc_types=()) -> str:
     """The prompt that turns a story brief into a runnable Playwright test file."""
+    case_plan = []
+    for i in range(TC_PER_STORY):
+        case_type = tc_types[i] if i < len(tc_types) else ("Positive" if i < 5 else "Negative")
+        outcome = expected[i] if i < len(expected) else ""
+        case_plan.append(f"TC{i + 1} ({case_type}): {outcome}")
     return f"""
 You are an expert Python + Playwright tester.
 
@@ -98,8 +95,11 @@ The file must be ready to run with: python {story_id}_test.py
 SITE INFO:
 {info}
 
+TEST CASES (implement in this order and check each expected outcome):
+{chr(10).join(case_plan)}
+
 STRICT RULES:
-1. Write exactly {TC_PER_STORY} functions: tc1..tc5 (positive), tc6, tc7 (negative)
+1. Write exactly {TC_PER_STORY} functions named tc1 through tc{TC_PER_STORY}.
 2. Each function must:
    - Create its own browser with sync_playwright, headless=True
    - After every page.goto(), call page.wait_for_load_state("load")
@@ -114,8 +114,8 @@ STRICT RULES:
 4. Never click dropdown menus to navigate - always use page.goto() with the full URL
 5. After clicking a submit button, call page.wait_for_load_state("load") and then
    wait_for_selector() for whatever should appear next — do NOT use a fixed sleep
-6. NEGATIVE tests (tc6, tc7) verify that something is ABSENT (no search results, or
-   an expected error message). NEVER call wait_for_selector() on the element you
+6. For negative cases, check the stated rejection or absence. NEVER call
+   wait_for_selector() on the element you
    expect to be MISSING — it will time out and wrongly return FAIL. Instead call
    page.wait_for_load_state("load"), then assert on a count being zero
    (e.g. page.locator(".product-thumb").count() == 0) OR wait_for_selector() only for
@@ -128,6 +128,8 @@ STRICT RULES:
    Each test opens its own browser so they are safe to run in parallel; keep
    max_workers at 3 so several browsers do not overload the machine.
 9. Import only: time, sys, random, concurrent.futures, playwright.sync_api
+   and, for a test account named in the brief, from os import getenv for TEST_EMAIL
+   and TEST_PASSWORD. Read these values at runtime and keep them out of printed output.
 
 OUTPUT: Python code ONLY. No markdown. No triple backticks. No explanation.
 
@@ -135,13 +137,14 @@ OUTPUT: Python code ONLY. No markdown. No triple backticks. No explanation.
 """
 
 
-def generate_test(client, model, story, repair_feedback=None, emit=_noop):
+def generate_test(client, model, story, repair_feedback=None, emit=_noop, *, generated_dir=GENERATED_DIR):
     """Ask the LLM for a test file for `story` and save it. Returns (path, code)."""
-    os.makedirs(GENERATED_DIR, exist_ok=True)
+    os.makedirs(generated_dir, exist_ok=True)
     story_id = story["id"]
-    test_file = os.path.join(GENERATED_DIR, f"{story_id}_test.py")
+    test_file = os.path.join(generated_dir, f"{story_id}_test.py")
 
-    prompt = build_test_prompt(story_id, story.get("info", ""), repair_feedback)
+    prompt = build_test_prompt(story_id, story.get("info", ""), repair_feedback,
+                               expected=story.get("expected") or (), tc_types=story.get("tc_types") or ())
     emit({"type": "log", "level": "info", "msg": f"[Groq] Generating tests for {story_id}…"})
 
     resp = client.chat.completions.create(
@@ -163,11 +166,19 @@ def generate_test(client, model, story, repair_feedback=None, emit=_noop):
 # ----------------------------------------------------------------------------
 def run_test_file(test_file, timeout=360, emit=_noop):
     emit({"type": "log", "level": "run", "msg": f"[Run] {test_file} (timeout {timeout}s)…"})
+    env = os.environ.copy()
+    env.pop("GROQ_API_KEY", None)
+    env["PYTHONIOENCODING"] = "utf-8"
     try:
         result = subprocess.run(
             [sys.executable, test_file],
-            capture_output=True, text=True, timeout=timeout,
+            capture_output=True, encoding="utf-8", errors="replace", timeout=timeout, env=env,
         )
+        if result.returncode != 0:
+            diagnostics = f"Test process exited with code {result.returncode}.\n{result.stderr}"
+            if result.stdout:
+                diagnostics += f"\nOutput before exit:\n{result.stdout}"
+            return "", diagnostics
         return result.stdout, result.stderr
     except subprocess.TimeoutExpired:
         return "", "TIMEOUT: Test took too long"
@@ -176,72 +187,85 @@ def run_test_file(test_file, timeout=360, emit=_noop):
 
 
 def parse_results(stdout):
-    """Turn 'TC1: PASS' lines into (passed, failed, {TCn: PASS/FAIL})."""
+    """Count each expected TC once. Omit missing or ambiguous verdicts from the map."""
     tc_results = {}
-    for line in stdout.split("\n"):
-        line = line.strip()
-        for i in range(1, TC_PER_STORY + 1):
-            tc = f"TC{i}"
-            if line.startswith(tc + ":"):
-                tc_results[tc] = "PASS" if ": PASS" in line else "FAIL"
-    passed = sum(1 for v in tc_results.values() if v == "PASS")
-    failed = sum(1 for v in tc_results.values() if v == "FAIL")
-    return passed, failed, tc_results
+    seen = set()
+    expected = {f"TC{i}" for i in range(1, TC_PER_STORY + 1)}
+    for line in stdout.splitlines():
+        tc, _, verdict = line.strip().partition(":")
+        if tc not in expected:
+            continue
+        verdict = verdict.strip()
+        if tc in seen or verdict not in {"PASS", "FAIL"}:
+            tc_results.pop(tc, None)
+        else:
+            tc_results[tc] = verdict
+        seen.add(tc)
+    passed = sum(v == "PASS" for v in tc_results.values())
+    return passed, len(tc_results) - passed, tc_results
 
 
 # ----------------------------------------------------------------------------
 # step 2+3+4 — generate, run, and repair one story (the repair loop)
 # ----------------------------------------------------------------------------
-def run_story(client, model, story, max_repair_cycles, emit=_noop, use_existing=False):
+def run_story(client, model, story, max_repair_cycles, emit=_noop, use_existing=False, *,
+              generated_dir=GENERATED_DIR, results_dir=RESULTS_DIR):
     """
     Generate -> run -> parse -> repair for a single story.
 
     Writes results/<id>_results.json each attempt and returns:
-        {"passed", "failed", "tc_results", "repair_count"}
+        {"passed", "failed", "unreported", "tc_results", "repair_count"}
     """
-    os.makedirs(RESULTS_DIR, exist_ok=True)
+    if max_repair_cycles < 0:
+        raise ValueError("max_repair_cycles must be nonnegative")
+    os.makedirs(results_dir, exist_ok=True)
     story_id = story["id"]
     emit({"type": "story_start", "story_id": story_id, "label": story.get("label", story_id)})
 
-    existing = os.path.join(GENERATED_DIR, f"{story_id}_test.py")
-    if use_existing and os.path.exists(existing):
-        emit({"type": "log", "level": "info", "msg": f"[Using existing] {existing}"})
-        test_file = existing
+    if use_existing:
+        test_file = os.path.join(generated_dir, f"{story_id}_test.py")
+        if not os.path.isfile(test_file):
+            raise FileNotFoundError(f"Saved test file not found: {test_file}")
+        code = Path(test_file).read_text(encoding="utf-8")
+        emit({"type": "log", "level": "info", "msg": f"[Using existing] {test_file}"})
+        max_repair_cycles = 0
     else:
-        test_file, _ = generate_test(client, model, story, emit=emit)
+        test_file, code = generate_test(client, model, story, emit=emit, generated_dir=generated_dir)
 
-    passed = failed = 0
-    tc_results = {}
-    repair_count = 0
+    history = Path(results_dir) / "attempts" / story_id / uuid4().hex
+    history.mkdir(parents=True)
     timeout = 480 if "review" in story_id else 360
 
-    for attempt in range(max_repair_cycles):
+    for repair_count in range(max_repair_cycles + 1):
         emit({"type": "log", "level": "info",
-              "msg": f"--- {story_id}: run attempt {attempt + 1} ---"})
+              "msg": f"--- {story_id}: run attempt {repair_count + 1} ---"})
+        prefix = history / f"attempt-{repair_count + 1}"
+        prefix.with_suffix(".py").write_text(code, encoding="utf-8")
         stdout, stderr = run_test_file(test_file, timeout=timeout, emit=emit)
         if stdout:
             emit({"type": "log", "level": "out", "msg": stdout.strip()})
+
+        passed, failed, tc_results = parse_results(stdout)
+        missing = [f"TC{i}" for i in range(1, TC_PER_STORY + 1) if f"TC{i}" not in tc_results]
+        if missing:
+            stderr = (stderr + "\nMissing or invalid verdict for: " + ", ".join(missing)).strip()
         if stderr:
             emit({"type": "log", "level": "err", "msg": stderr[:500]})
 
-        passed, failed, tc_results = parse_results(stdout)
-        total = passed + failed
         pass_rate = round(passed / TC_PER_STORY * 100)
         emit({"type": "log", "level": "info",
-              "msg": f"Results: {passed}/{total} passed ({pass_rate}%)"})
+              "msg": f"Results: {passed}/{TC_PER_STORY} passed ({pass_rate}%)"})
 
-        has_error = ("Error" in stderr or "Traceback" in stderr
-                     or "SyntaxError" in stderr or total == 0)
-        low_pass_rate = pass_rate < PASS_THRESHOLD and total > 0
-        needs_repair = has_error or low_pass_rate
+        needs_repair = bool(missing) or pass_rate < PASS_THRESHOLD
 
         result_data = {
             "story_id": story_id,
             "label": story.get("label", story_id),
-            "attempt": attempt + 1,
+            "attempt": repair_count + 1,
             "repair_count": repair_count,
             "passed": passed,
             "failed": failed,
+            "unreported": len(missing),
             "total_tcs": TC_PER_STORY,
             "pass_rate": f"{pass_rate}%",
             "tc_results": tc_results,
@@ -249,9 +273,11 @@ def run_story(client, model, story, max_repair_cycles, emit=_noop, use_existing=
             "tc_types": story.get("tc_types", []),
             "output": stdout,
             "errors": stderr,
+            "history": history.relative_to(results_dir).as_posix(),
             "timestamp": datetime.datetime.now().isoformat(),
         }
-        with open(os.path.join(RESULTS_DIR, f"{story_id}_results.json"), "w",
+        prefix.with_suffix(".json").write_text(json.dumps(result_data, indent=2), encoding="utf-8")
+        with open(os.path.join(results_dir, f"{story_id}_results.json"), "w",
                   encoding="utf-8") as f:
             json.dump(result_data, f, indent=2)
 
@@ -261,33 +287,33 @@ def run_story(client, model, story, max_repair_cycles, emit=_noop, use_existing=
             "label": story.get("label", story_id),
             "passed": passed,
             "pass_rate": pass_rate,
+            "failed": failed,
+            "unreported": len(missing),
             "repair_count": repair_count,
             "tc_results": tc_results,
         })
 
-        if needs_repair and attempt < max_repair_cycles - 1:
-            if low_pass_rate and not has_error:
-                emit({"type": "log", "level": "warn",
-                      "msg": f"[Smart Repair] {pass_rate}% < {PASS_THRESHOLD}% — asking Groq to fix failing TCs…"})
-            else:
-                emit({"type": "log", "level": "warn",
-                      "msg": "[Repair] Errors found — asking Groq to fix…"})
-            repair_count += 1
-            feedback = (stdout + "\n" + stderr)[:2000]
-            if low_pass_rate:
-                failing = [tc for tc, r in tc_results.items() if r == "FAIL"]
-                feedback += (f"\n\nFailing TCs that need fixing: {', '.join(failing)}\n"
-                             "Please fix these specific test cases to make them PASS.")
-            test_file, _ = generate_test(client, model, story,
-                                         repair_feedback=feedback, emit=emit)
-        else:
-            note = f"used {repair_count} repair cycle(s)" if repair_count else "no repairs needed"
+        if not needs_repair:
+            note = f"used {repair_count} repair cycle(s)" if repair_count else "no repair needed"
             emit({"type": "log", "level": "ok", "msg": f"[Done] {story_id} — {note}."})
             break
+        if repair_count == max_repair_cycles:
+            emit({"type": "log", "level": "warn",
+                  "msg": f"[Done] {story_id} ended with unresolved results after {repair_count} repair(s)."})
+            break
+
+        emit({"type": "log", "level": "warn", "msg": "[Repair] Checking failed or missing test cases…"})
+        failing = [tc for tc, result in tc_results.items() if result == "FAIL"]
+        feedback = (f"Failed or missing test cases: {', '.join(failing + missing)}. "
+                    "Preserve the stated expected outcomes.\n" + stderr + "\n" + stdout)[:2000]
+        feedback += "\n\nPrevious test script to repair:\n" + code
+        test_file, code = generate_test(client, model, story, repair_feedback=feedback, emit=emit,
+                                        generated_dir=generated_dir)
 
     return {
         "passed": passed,
         "failed": failed,
+        "unreported": len(missing),
         "tc_results": tc_results,
         "repair_count": repair_count,
     }

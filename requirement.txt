@@ -4,5 +4,7 @@ python-dotenv
 fastapi
 uvicorn[standard]
 python-multipart
-python-docx
+python-docx>=1.2.0
 pdfplumber
+pydantic>=2.7,<3
+httpx2>=2,<3

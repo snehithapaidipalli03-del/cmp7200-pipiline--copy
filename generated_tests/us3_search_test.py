@@ -1,7 +1,5 @@
-import time
-import sys
-import random
 import concurrent.futures
+from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import sync_playwright
 
 # ---------------------------------------------------------------------------
@@ -18,24 +16,38 @@ from playwright.sync_api import sync_playwright
 # stays correct even when several browsers run at once.
 # ---------------------------------------------------------------------------
 
-SEARCH_URL = "http://opencart.abstracta.us/index.php?route=product/search&search={term}"
+HOME_URL = "http://opencart.abstracta.us/"
+SEARCH_URL = HOME_URL + "index.php?route=product/search&search={term}"
 MAX_WORKERS = 3          # keep CPU/browser contention low for stable results
 FOUND_TIMEOUT = 20000    # ms to wait for a product card to appear
 
 
+def _requested_search(url, term):
+    query = parse_qs(urlsplit(url).query)
+    return query.get("route") == ["product/search"] and query.get("search") == [term]
+
+
 def _search_via_box(page, term):
     # open the home page, type the term in the header search box and submit
-    page.goto("http://opencart.abstracta.us/")
+    page.goto(HOME_URL)
     page.wait_for_selector('input[name="search"]', timeout=FOUND_TIMEOUT)
     page.fill('input[name="search"]', term)
-    page.click('button.btn-default[type="button"]')
+    # A click can leave the homepage unchanged. Wait for the requested results document.
+    def is_search_response(response):
+        return (response.request.is_navigation_request() and response.frame == page.main_frame
+                and _requested_search(response.url, term)
+                and not 300 <= response.status < 400)
+
+    with page.expect_response(is_search_response, timeout=FOUND_TIMEOUT) as navigation:
+        page.click('button.btn-default[type="button"]')
     page.wait_for_load_state("load")
+    return navigation.value.ok
 
 
 def _search_via_url(page, term):
     # go straight to the search results URL for the given term
-    page.goto(SEARCH_URL.format(term=term))
-    page.wait_for_load_state("load")
+    response = page.goto(SEARCH_URL.format(term=term), wait_until="load")
+    return response is not None and response.ok and _requested_search(page.url, term)
 
 
 def _positive(search_fn, term):
@@ -45,7 +57,8 @@ def _positive(search_fn, term):
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             page = browser.new_page()
-            search_fn(page, term)
+            if not search_fn(page, term):
+                return "FAIL"
             # OpenCart renders results server-side; wait for the first card
             page.wait_for_selector(".product-thumb", timeout=FOUND_TIMEOUT)
             return "PASS" if page.locator(".product-thumb").count() > 0 else "FAIL"
@@ -66,8 +79,10 @@ def _negative(search_fn, term):
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             page = browser.new_page()
-            search_fn(page, term)
-            # page is fully loaded; a no-results search renders no cards
+            if not search_fn(page, term):
+                return "FAIL"
+            # Require the storefront to have rendered before accepting zero cards.
+            page.wait_for_selector('input[name="search"]', timeout=FOUND_TIMEOUT)
             return "PASS" if page.locator(".product-thumb").count() == 0 else "FAIL"
     except Exception:
         return "FAIL"
