@@ -5,3 +5,8 @@ __pycache__/
 .venv/
 venv/
 uploads/
+generated_tests/runs/
+results/runs/
+results/attempts/
+.pipeline/
+evaluations/

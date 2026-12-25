@@ -8,34 +8,36 @@ instead of crashing the whole server.
 
 import io
 import os
+from codecs import BOM_UTF16_BE, BOM_UTF16_LE
 
 
 def _parse_txt(data: bytes) -> str:
-    for enc in ("utf-8", "utf-16", "latin-1"):
-        try:
-            return data.decode(enc)
-        except UnicodeDecodeError:
-            continue
-    return data.decode("utf-8", errors="replace")
+    if data.startswith((BOM_UTF16_BE, BOM_UTF16_LE)):
+        return data.decode("utf-16")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("latin-1")
 
 
 def _parse_docx(data: bytes) -> str:
     try:
         import docx  # python-docx
+        from docx.table import Table
     except ImportError:
         raise RuntimeError(
             "Reading .docx needs python-docx. Install it with: pip install python-docx"
         )
     document = docx.Document(io.BytesIO(data))
     lines = []
-    for para in document.paragraphs:
-        lines.append(para.text)
-    # also pull text out of tables (SRS docs often use tables)
-    for table in document.tables:
-        for row in table.rows:
-            cells = [c.text.strip() for c in row.cells]
-            if any(cells):
-                lines.append(" | ".join(cells))
+    for block in document.iter_inner_content():
+        if isinstance(block, Table):
+            for row in block.rows:
+                cells = [c.text.strip() for c in row.cells]
+                if any(cells):
+                    lines.append(" | ".join(cells))
+        else:
+            lines.append(block.text)
     return "\n".join(lines).strip()
 
 

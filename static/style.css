@@ -1,4 +1,5 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
 :root {
   --bg: #f4f5f7; --panel: #ffffff; --line: #e2e5ea; --line2: #eceef2;
   --text: #1f2937; --muted: #6b7280; --faint: #9aa1ac;
@@ -20,7 +21,7 @@ body {
 .topbar .sub { font-size: .78rem; color: var(--muted); margin-top: 2px; }
 .conn { font-size: .75rem; font-weight: 600; padding: 4px 11px; border-radius: 4px; border: 1px solid; }
 .conn.idle    { background: #f3f4f6; color: #4b5563; border-color: #d1d5db; }
-.conn.running { background: #fffbeb; color: #b45309; border-color: #fcd34d; }
+.conn.running, .conn.warn { background: #fffbeb; color: #b45309; border-color: #fcd34d; }
 .conn.done    { background: #f0fdf4; color: #15803d; border-color: #86efac; }
 .conn.error   { background: #fef2f2; color: #b91c1c; border-color: #fca5a5; }
 
@@ -33,7 +34,7 @@ body {
 
 /* fields */
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
-.field > span { font-size: .8rem; font-weight: 500; color: var(--text); }
+.field > span, .field > label { font-size: .8rem; font-weight: 500; color: var(--text); }
 .field input, textarea {
   background: #fff; border: 1px solid var(--line); border-radius: 6px;
   color: var(--text); padding: 9px 11px; font-size: .88rem; font-family: inherit;
@@ -119,3 +120,21 @@ textarea { width: 100%; height: 190px; resize: vertical; line-height: 1.5; }
 .log .l-info { color: #374151; }
 .log .l-out  { color: #6b7280; }
 .log .l-stage{ color: #1f2937; font-weight: 600; }
+
+.panel, .scard, .tabpane { min-width: 0; overflow-wrap: anywhere; }
+.help, #history p { color: #475569; font-size: .8rem; line-height: 1.5; margin: 8px 0; }
+.secondary { padding: 8px 12px; font: inherit; font-weight: 600; color: #1d4ed8; background: #fff; border: 1px solid #bfdbfe; border-radius: 6px; cursor: pointer; }
+.secondary:hover { background: #eff6ff; }
+.secondary:disabled { color: var(--muted); cursor: default; }
+#demo { margin-top: 10px; width: 100%; }
+.history-tools { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 0; }
+#history { padding: 18px; }
+#history article { border-top: 1px solid var(--line); padding: 15px 0; }
+#history a { color: #1d4ed8; margin-right: 18px; }
+@media(max-width: 520px) {
+  .topbar { flex-wrap: wrap; gap: 12px; padding: 14px; }
+  .layout { padding: 12px; gap: 12px; }
+  .tab { flex: 1; font-size: .78rem; padding: 12px 4px; }
+  .stories { grid-template-columns: 1fr; }
+  .panel.wide { min-height: 240px; }
+}
